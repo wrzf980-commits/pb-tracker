@@ -417,8 +417,8 @@ h2{font-size:15px;margin:0 0 10px;color:var(--mute);text-transform:uppercase;let
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
 .row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
 label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
-input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px}
-input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .f{margin-bottom:10px}
 button{font:inherit;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
 button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;width:100%}
@@ -443,6 +443,7 @@ button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--a
 .wsp{height:53px}.chip{font-size:12px;font-weight:600;border:1px solid currentColor;border-radius:99px;padding:1px 8px;margin-left:4px;white-space:nowrap;display:inline-block}
 .item.fl{border-left:4px solid var(--warn);padding-left:10px}.item.fl.hi{border-left-color:var(--bad)}
 :root{--low:#1565c0}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--low:#64b5f6}}:root[data-theme="dark"]{--low:#64b5f6}
+textarea{resize:vertical}
 .item.fl.lo{border-left-color:var(--low)}
 </style>
 </head>
@@ -476,6 +477,8 @@ button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--a
 <h2>Doctor report</h2>
 <div class="f"><label for="pn">Patient name</label><input id="pn" type="text" placeholder="Your name"></div>
 <div class="f"><label for="dob">Date of birth (optional)</label><input id="dob" type="date"></div>
+<div class="f"><label for="docn">Doctor (optional)</label><input id="docn" type="text" placeholder="Dr. Smith"></div>
+<div class="f"><label for="meds">Medications (optional)</label><textarea id="meds" rows="3" placeholder="e.g. Lisinopril 10 mg, every morning"></textarea></div>
 <button class="pri" id="pdf">Create PDF report</button>
 <div class="msg" id="pmsg" role="status">Uses the period selected above.</div>
 </section>
@@ -527,6 +530,9 @@ function stats(a){
  var n=a.length;if(!n)return null;
  function f(k){var v=a.map(function(e){return e[k]});return {avg:v.reduce(function(x,y){return x+y},0)/n,min:Math.min.apply(null,v),max:Math.max.apply(null,v)}}
  return {n:n,s:f('s'),d:f('d'),p:f('p')}}
+function tod(a){var am=a.filter(function(e){return +e.ts.slice(11,13)<12}),pm=a.filter(function(e){return +e.ts.slice(11,13)>=12});
+ function f(x){var t=stats(x);return t?Math.round(t.s.avg)+'/'+Math.round(t.d.avg)+', pulse '+Math.round(t.p.avg)+' ('+t.n+')':'no readings'}
+ return '<div class="mm">Morning (before noon): '+f(am)+'<br>Afternoon / evening: '+f(pm)+'</div>'}
 function render(){
  var a=filtered(),st=stats(a),sum=$('sum');
  if(!st){sum.innerHTML='<div class="empty">No readings in this period yet.</div>'}
@@ -534,7 +540,7 @@ function render(){
   var S=Math.round(st.s.avg),D=Math.round(st.d.avg),P=Math.round(st.p.avg),c=cat(S,D);
   sum.innerHTML='<div class="stats"><div class="stat"><b>'+S+'/'+D+'</b><span>Average BP (mmHg)</span></div><div class="stat"><b>'+P+'</b><span>Average pulse (bpm)</span></div></div>'
   +'<span class="badge" style="color:'+c.c+'">'+c.n+'</span>'
-  +'<div class="mm">'+st.n+' reading'+(st.n>1?'s':'')+' · Systolic '+st.s.min+'–'+st.s.max+' · Diastolic '+st.d.min+'–'+st.d.max+' · Pulse '+st.p.min+'–'+st.p.max+'</div>';}
+  +'<div class="mm">'+st.n+' reading'+(st.n>1?'s':'')+' · Systolic '+st.s.min+'–'+st.s.max+' · Diastolic '+st.d.min+'–'+st.d.max+' · Pulse '+st.p.min+'–'+st.p.max+'</div>'+tod(a);}
  var L=$('list'),all=log.slice().sort(function(a,b){return a.ts<b.ts?1:-1});
  if(!all.length){L.innerHTML='<div class="empty">Nothing logged yet.</div>';return}
  L.innerHTML=all.map(function(e){
@@ -575,6 +581,8 @@ wheel('sys',70,250,120);wheel('dia',40,150,80);wheel('pul',30,200,70);
 $('rng').addEventListener('change',render);
 $('pn').addEventListener('input',function(){prof.name=$('pn').value;saveProf()});
 $('dob').addEventListener('change',function(){prof.dob=$('dob').value;saveProf()});
+$('docn').addEventListener('input',function(){prof.doc=$('docn').value;saveProf()});
+$('meds').addEventListener('input',function(){prof.meds=$('meds').value;saveProf()});
 
 $('pdf').addEventListener('click',async function(){
  var pm=$('pmsg'),a=filtered().reverse(),st=stats(a);
@@ -597,7 +605,8 @@ $('pdf').addEventListener('click',async function(){
  doc.setFont('helvetica','bold');doc.text('Date of birth:',M+300,98);doc.setFont('helvetica','normal');
  doc.text($('dob').value?fmtDate($('dob').value+'T00:00'):'________________',M+366,98);
  var S=Math.round(st.s.avg),D=Math.round(st.d.avg),P=Math.round(st.p.avg);
- y=116;var bw=(W-2*M-20)/3,boxes=[['AVERAGE BP',S+'/'+D+' mmHg',catPlain(S,D)],['AVERAGE PULSE',P+' bpm','Range '+st.p.min+' - '+st.p.max],['READINGS',String(st.n),'Sys '+st.s.min+'-'+st.s.max+' / Dia '+st.d.min+'-'+st.d.max]];
+ if($('docn').value.trim()){doc.setFont('helvetica','bold');doc.text('Doctor:',M,113);doc.setFont('helvetica','normal');doc.text($('docn').value.trim(),M+40,113)}
+ y=126;var bw=(W-2*M-20)/3,boxes=[['AVERAGE BP',S+'/'+D+' mmHg',catPlain(S,D)],['AVERAGE PULSE',P+' bpm','Range '+st.p.min+' - '+st.p.max],['READINGS',String(st.n),'Sys '+st.s.min+'-'+st.s.max+' / Dia '+st.d.min+'-'+st.d.max]];
  boxes.forEach(function(b,i){var x=M+i*(bw+10);doc.setFillColor(247,248,250);doc.setDrawColor(228,231,236);doc.roundedRect(x,y,bw,66,6,6,'FD');
   doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(mute[0],mute[1],mute[2]);doc.text(b[0],x+10,y+16);
   doc.setFontSize(17);doc.setTextColor(ink[0],ink[1],ink[2]);doc.text(b[1],x+10,y+40);
@@ -611,6 +620,36 @@ $('pdf').addEventListener('click',async function(){
  doc.text('Elevated '+fc[1]+'  |  High Stage 1 '+fc[2]+'  |  High Stage 2 '+fc[3]+'  |  Crisis range '+fc[4]+'  |  Low BP '+lowc+'  |  Pulse under 50 or over 100: '+pfc,M,y);y+=13;
  doc.text('Categories follow American Heart Association adult ranges and are for reference only. Shaded rows are flagged.',M,y);y+=13;
  doc.text('Low BP flag: top number under 90 or bottom number under 60. Pulse flag: under 50 or over 100.',M,y);y+=18;
+ function ensure(h){if(y+h>H-50){footer();doc.addPage();pg++;header();y=40}}
+ function heading(t){ensure(30);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(ink[0],ink[1],ink[2]);doc.text(t,M,y);y+=12}
+ y+=4;heading('Time of day');
+ doc.setFillColor(240,242,245);doc.rect(M,y,W-2*M,18,'F');doc.setFont('helvetica','bold');doc.setFontSize(9);doc.setTextColor(ink[0],ink[1],ink[2]);
+ doc.text('Period',M+8,y+12);doc.text('Readings',M+240,y+12);doc.text('Average BP',M+320,y+12);doc.text('Average pulse',M+420,y+12);y+=18;
+ [['Morning (before noon)',a.filter(function(e){return +e.ts.slice(11,13)<12})],['Afternoon / evening (noon onward)',a.filter(function(e){return +e.ts.slice(11,13)>=12})]].forEach(function(r){
+  var t=stats(r[1]);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(ink[0],ink[1],ink[2]);
+  doc.text(r[0],M+8,y+12);doc.text(t?String(t.n):'0',M+240,y+12);doc.text(t?Math.round(t.s.avg)+'/'+Math.round(t.d.avg)+' mmHg':'-',M+320,y+12);doc.text(t?Math.round(t.p.avg)+' bpm':'-',M+420,y+12);y+=18});
+ y+=14;
+ ensure(175);heading('Trend');
+ (function(){
+  var cx=M+30,cw=W-2*M-40,cy=y+6,ch=110,mx=Math.max.apply(null,a.map(function(e){return e.s})),mn=Math.min.apply(null,a.map(function(e){return e.d})),lo=Math.floor((mn-10)/10)*10,hi=Math.ceil((mx+10)/10)*10;
+  if(hi-lo<40){hi=lo+40}
+  function yf(v){return cy+ch*(1-(v-lo)/(hi-lo))}
+  doc.setLineWidth(0.5);doc.setFont('helvetica','normal');doc.setFontSize(7);
+  for(var g=Math.ceil(lo/20)*20;g<=hi;g+=20){doc.setDrawColor(225,229,235);doc.line(cx,yf(g),cx+cw,yf(g));doc.setTextColor(mute[0],mute[1],mute[2]);doc.text(String(g),cx-5,yf(g)+2.5,{align:'right'})}
+  var t0=new Date(a[0].ts).getTime(),t1=new Date(a[a.length-1].ts).getTime();
+  function xf(e){return t1===t0?cx+cw/2:cx+cw*(new Date(e.ts).getTime()-t0)/(t1-t0)}
+  [['s',[198,40,40]],['d',[21,101,192]]].forEach(function(sr){
+   doc.setDrawColor(sr[1][0],sr[1][1],sr[1][2]);doc.setFillColor(sr[1][0],sr[1][1],sr[1][2]);doc.setLineWidth(1);
+   for(var i=1;i<a.length;i++)doc.line(xf(a[i-1]),yf(a[i-1][sr[0]]),xf(a[i]),yf(a[i][sr[0]]));
+   a.forEach(function(e){doc.circle(xf(e),yf(e[sr[0]]),1.8,'F')})});
+  doc.setTextColor(mute[0],mute[1],mute[2]);doc.setFontSize(8);doc.text(fmtDate(a[0].ts),cx,cy+ch+11);if(a.length>1)doc.text(fmtDate(a[a.length-1].ts),cx+cw,cy+ch+11,{align:'right'});
+  doc.setFillColor(198,40,40);doc.rect(W-M-120,y-9,8,8,'F');doc.setTextColor(ink[0],ink[1],ink[2]);doc.text('Systolic',W-M-109,y-2);
+  doc.setFillColor(21,101,192);doc.rect(W-M-60,y-9,8,8,'F');doc.text('Diastolic',W-M-49,y-2);
+  y=cy+ch+26})();
+ var meds=$('meds').value.trim();
+ if(meds){var ml=doc.splitTextToSize(meds,W-2*M-8);if(ml.length>12)ml=ml.slice(0,12);ensure(ml.length*11+34);heading('Medications');
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(ink[0],ink[1],ink[2]);doc.text(ml,M+4,y+4);y+=ml.length*11+16}
+ ensure(60);
  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(ink[0],ink[1],ink[2]);doc.text('Readings (oldest to newest)',M,y);y+=10;
  tableHead();
  a.forEach(function(e,i){
@@ -641,7 +680,7 @@ $('pdf').addEventListener('click',async function(){
  }
 });
 
-var n=nowParts();$('dt').value=n.d;$('tm').value=n.t;$('pn').value=prof.name||'';$('dob').value=prof.dob||'';
+var n=nowParts();$('dt').value=n.d;$('tm').value=n.t;$('pn').value=prof.name||'';$('dob').value=prof.dob||'';$('docn').value=prof.doc||'';$('meds').value=prof.meds||'';
 render();
 
 })();
