@@ -542,7 +542,11 @@ $('add').addEventListener('click',function(){
  if(d>=s){m.textContent='Diastolic should be lower than systolic. Please double-check.';return}
  log.push({id:Date.now(),ts:$('dt').value+'T'+$('tm').value,s:s,d:d,p:p,pos:$('pos').value,note:$('note').value.trim()});
  persist();$('note').value='';
- $('bex').addEventListener('click',function(){saveBlob(new Blob([JSON.stringify({app:'bp-tracker',readings:log},null,1)],{type:'application/json'}),'bp-backup-'+nowParts().d+'.json');$('bmsg').textContent='Backup saved ✓'});
+ $('bex').addEventListener('click',async function(){var blob=new Blob([JSON.stringify({app:'bp-tracker',readings:log},null,1)],{type:'application/json'}),fn='bp-backup.json',m=$('bmsg'),file=null;
+ try{file=new File([blob],fn,{type:'application/json'})}catch(e){}
+ try{if(file&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'BP tracker backup'});m.textContent='Backup ready ✓ If asked, choose Replace to overwrite the old one.'}
+ else{saveBlob(blob,fn);m.textContent='Backup saved as bp-backup.json ✓'}}
+ catch(e){if(e&&e.name==='AbortError'){m.textContent='Cancelled.'}else{saveBlob(blob,fn);m.textContent='Backup saved as bp-backup.json ✓'}}});
 $('bim').addEventListener('click',function(){$('bfile').click()});
 $('bfile').addEventListener('change',function(){var f=this.files[0],inp=this;if(!f)return;var r=new FileReader();
  r.onload=function(){try{var o=JSON.parse(r.result),arr=o.readings||o,add=0;
