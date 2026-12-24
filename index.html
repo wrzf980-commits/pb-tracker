@@ -444,6 +444,8 @@ button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--a
 .item.fl{border-left:4px solid var(--warn);padding-left:10px}.item.fl.hi{border-left-color:var(--bad)}
 :root{--low:#1565c0}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--low:#64b5f6}}:root[data-theme="dark"]{--low:#64b5f6}
 textarea{resize:vertical}
+.btnl{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-align:center}
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .item.fl.lo{border-left-color:var(--low)}
 </style>
 </head>
@@ -489,8 +491,8 @@ textarea{resize:vertical}
 </section>
 <section class="card">
 <h2>Backup</h2>
-<div class="row"><button id="bex">Export backup</button><button id="bim">Import backup</button></div>
-<input type="file" id="bfile" accept=".json,application/json" hidden>
+<div class="row"><button id="bex">Export backup</button><label class="btnl" for="bfile">Import backup</label></div>
+<input type="file" id="bfile" class="sr">
 <div class="msg" id="bmsg" role="status">Readings live only in this browser. Export a backup once in a while.</div>
 </section>
 <p class="note">Your readings are stored only on this device. This tool does not give medical advice.</p>
@@ -556,17 +558,7 @@ $('add').addEventListener('click',function(){
  if(d>=s){m.textContent='Diastolic should be lower than systolic. Please double-check.';return}
  log.push({id:Date.now(),ts:$('dt').value+'T'+$('tm').value,s:s,d:d,p:p,pos:$('pos').value,note:$('note').value.trim()});
  persist();$('note').value='';
- $('bex').addEventListener('click',function(){var m=$('bmsg');m.textContent='Saving backup…';
- try{saveBlob(new Blob([JSON.stringify({app:'bp-tracker',readings:log},null,1)],{type:'application/json'}),'bp-backup.json');
- setTimeout(function(){m.textContent='Backup saved as bp-backup.json ✓ Check your Downloads or Files app.'},400)}
- catch(e){m.textContent='Could not save the backup on this browser.'}});
-$('bim').addEventListener('click',function(){$('bfile').click()});
-$('bfile').addEventListener('change',function(){var f=this.files[0],inp=this;if(!f)return;var r=new FileReader();
- r.onload=function(){try{var o=JSON.parse(r.result),arr=o.readings||o,add=0;
-  arr.forEach(function(e){if(e&&e.ts&&e.s&&e.d&&e.p&&!log.some(function(x){return String(x.id)===String(e.id)})){log.push({id:e.id||Date.now()+add,ts:e.ts,s:+e.s,d:+e.d,p:+e.p,pos:e.pos||'',note:e.note||''});add++}});
-  persist();render();$('bmsg').textContent='Imported '+add+' new reading'+(add===1?'':'s')+' ✓'}catch(x){$('bmsg').textContent='That file could not be read.'}inp.value=''};
- r.readAsText(f)});
-var n=nowParts();$('dt').value=n.d;$('tm').value=n.t;
+ var n=nowParts();$('dt').value=n.d;$('tm').value=n.t;
  m.textContent='Saved ✓';render();});
 var vals={sys:120,dia:80,pul:70};
 function wheel(id,min,max,def){
@@ -680,6 +672,15 @@ $('pdf').addEventListener('click',async function(){
  }
 });
 
+$('bex').addEventListener('click',function(){var m=$('bmsg');m.textContent='Saving backup…';
+ try{saveBlob(new Blob([JSON.stringify({app:'bp-tracker',readings:log},null,1)],{type:'application/json'}),'bp-backup.json');
+ setTimeout(function(){m.textContent='Backup saved as bp-backup.json ✓ Check your Downloads or Files app.'},400)}
+ catch(e){m.textContent='Could not save the backup on this browser.'}});
+$('bfile').addEventListener('change',function(){var f=this.files[0],inp=this;if(!f)return;$('bmsg').textContent='Reading file…';var r=new FileReader();
+ r.onload=function(){try{var o=JSON.parse(r.result),arr=o.readings||o,add=0;
+  arr.forEach(function(e){if(e&&e.ts&&e.s&&e.d&&e.p&&!log.some(function(x){return String(x.id)===String(e.id)})){log.push({id:e.id||Date.now()+add,ts:e.ts,s:+e.s,d:+e.d,p:+e.p,pos:e.pos||'',note:e.note||''});add++}});
+  persist();render();$('bmsg').textContent='Imported '+add+' new reading'+(add===1?'':'s')+' ✓'}catch(x){$('bmsg').textContent='That file could not be read.'}inp.value=''};
+ r.readAsText(f)});
 var n=nowParts();$('dt').value=n.d;$('tm').value=n.t;$('pn').value=prof.name||'';$('dob').value=prof.dob||'';$('docn').value=prof.doc||'';$('meds').value=prof.meds||'';
 render();
 
